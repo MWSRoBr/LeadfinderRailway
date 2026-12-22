@@ -280,6 +280,8 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
         <button class="groesse-btn active" id="gKlein" onclick="setGroesse('klein')">Klein</button>
         <button class="groesse-btn" id="gMittel" onclick="setGroesse('mittel')">Mittel</button>
         <button class="groesse-btn" id="gGross" onclick="setGroesse('gross')">Groß</button>
+        <div class="groesse-sep" id="kuecheSep" style="display:none"></div>
+        <button class="groesse-btn" id="gKueche" onclick="setGroesse('kueche')" style="display:none">Küchen-Suche</button>
       </div>
       <div class="groesse-hint" id="groesseHint"></div>
     </div>
@@ -311,7 +313,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
 </div>
 
 <div id="versionFooter" style="text-align:center;padding:24px 16px 32px;font-size:11px;color:#b0aca4;font-family:'DM Sans',sans-serif">
-  Server <span id="vServer">…</span> · Index v42 · Dashboard v7
+  Server <span id="vServer">…</span> · Index v43 · Dashboard v7
 </div>
 
 <script>
@@ -326,13 +328,21 @@ var currentGroesse='klein';
 var groesseTexte={
   klein:'<strong>Klein:</strong> Kleinere Unternehmen wie Anwaltskanzleien, Arztpraxen oder kleine Büros. Ca. bis 20 Mitarbeiter, meist inhabergeführt.',
   mittel:'<strong>Mittel:</strong> Mittelständische Firmen mit eigenem Bürogebäude. Ca. 20 bis 50 Mitarbeiter.',
-  gross:'<strong>Groß:</strong> Große, oft national tätige Unternehmen, Konzernzentralen, Behörden oder Hochschulen. Ca. ab 50 Mitarbeiter.'
+  gross:'<strong>Groß:</strong> Große, oft national tätige Unternehmen, Konzernzentralen, Behörden oder Hochschulen. Ca. ab 50 Mitarbeiter.',
+  kueche:'<strong>Küchen-Suche:</strong> Bundesweite Ausschreibungen - öffentlich und privat - in denen explizit Küchen gefragt sind: Teeküchen, Büroküchen, Objektküchen.'
 };
+function maybeShowKueche(){
+  if(_nutzer==='Michael'||_nutzer==='Robin'){
+    var b=document.getElementById('gKueche'), s=document.getElementById('kuecheSep');
+    if(b) b.style.display=''; if(s) s.style.display='';
+  }
+}
 function setGroesse(g){
   currentGroesse=g;
   document.getElementById('gKlein').classList.toggle('active', g==='klein');
   document.getElementById('gMittel').classList.toggle('active', g==='mittel');
   document.getElementById('gGross').classList.toggle('active', g==='gross');
+  var gk=document.getElementById('gKueche'); if(gk) gk.classList.toggle('active', g==='kueche');
   document.getElementById('groesseHint').innerHTML=groesseTexte[g]||'';
 }
 var searchCities=[], extraCities=[];
@@ -374,6 +384,7 @@ function showLoginModal(){
       var data=await resp.json();
       if(data.error){errDiv.textContent=data.error;btn.disabled=false;btn.textContent='Anmelden';return;}
       _nutzer=data.nutzer; _pw=pw; _apiKey='server';
+      maybeShowKueche();
       localStorage.setItem('mw_lf_nutzer',_nutzer);
       localStorage.setItem('mw_lf_pw',_pw);
       localStorage.setItem('mw_lf_k4','server');
@@ -505,7 +516,7 @@ async function startSearch(strictness){
     var firmNamen = leads.map(function(l){return l.name||'';}).filter(Boolean);
     logSearchResult(projects.length, leads.length, projNamen, firmNamen);
 
-    var istMoebel = currentGroesse==='moebel';
+    var istMoebel = currentGroesse==='moebel'||currentGroesse==='kueche';
     var hauptAnzahl = istMoebel ? ausschreibungen.length : projects.length;
     var msgs=[];
     if(istMoebel && ausschreibungen.length) msgs.push(ausschreibungen.length+' Ausschreibung'+(ausschreibungen.length===1?'':'en'));
@@ -569,7 +580,7 @@ function renderResults(branchen,projects,leads,dateRange,orteStr,projRange,aussc
 
   // Möbel-Ausschreibungen block (eigenes, schlankes Format)
   if(ausschreibungen&&ausschreibungen.length){
-    html+='<div class="block-section"><div class="block-head"><div class="block-title">Möbel-Ausschreibungen in deiner Region</div><div class="block-meta">'+ausschreibungen.length+' Ausschreibung'+(ausschreibungen.length===1?'':'en')+'</div></div>';
+    html+='<div class="block-section"><div class="block-head"><div class="block-title">'+(currentGroesse==='kueche'?'Küchen-Ausschreibungen (bundesweit)':'Möbel-Ausschreibungen in deiner Region')+'</div><div class="block-meta">'+ausschreibungen.length+' Ausschreibung'+(ausschreibungen.length===1?'':'en')+'</div></div>';
     ausschreibungen.forEach(function(a){
       html+='<div class="ax-card">'
         +'<div class="ax-titel">'+esc(a.titel||'Ausschreibung')+'</div>'
@@ -1026,7 +1037,7 @@ function logout(){
 }
 
 // Passwortabfrage beim Seitenaufruf
-window.addEventListener('DOMContentLoaded', function(){ checkAuth(); setGroesse('klein'); });
+window.addEventListener('DOMContentLoaded', function(){ checkAuth(); setGroesse('klein'); maybeShowKueche(); });
 async function logSearchResult(projekte, firmen, projNamen, firmNamen){
   try{
     var staedte = searchCities.concat(extraCities.filter(function(c){return !searchCities.includes(c);})).join(', ');
