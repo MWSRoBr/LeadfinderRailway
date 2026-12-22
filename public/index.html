@@ -214,6 +214,8 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
 .sc-btn:hover{opacity:.88}
 .sc-btn-alt{background:var(--green,#3d6b1a)}
 .sc-btn-kueche{background:#b8651a}
+.kchip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:20px;font-size:14px;cursor:pointer;user-select:none}
+.kchip input{accent-color:#b8651a;cursor:pointer}
 </style>
 </head>
 <body>
@@ -241,10 +243,39 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
       <span style="color:var(--black);font-size:16px;font-weight:700">Alle Ergebnisse sind KI-generiert. Quellen immer selbst prüfen.</span>
     </div>
   </div>
+  <div id="kuecheInfo" style="margin-bottom:40px;display:none">
+    <div style="font-family:'EB Garamond',serif;font-size:28px;font-weight:400;margin-bottom:10px;color:#b8651a">Wie funktioniert die Küchen-Suche?</div>
+    <div style="font-size:15px;color:var(--text-mid);line-height:1.8">
+      Gesucht werden <strong style="color:var(--text)">Ausschreibungen, Vergaben, Rahmenverträge und Angebotsanfragen</strong> — öffentlich wie privat — in denen <strong style="color:var(--text)">explizit Küchen</strong> gefragt sind.<br><br>
+      Du stellst die Suche selbst ein: <strong style="color:var(--text)">Küchenart</strong> einzeln wählbar (Teeküche, Büroküche, Pausenraum-/Objektküche, Einbauküche, Küchenzeile), <strong style="color:var(--text)">Zeitraum</strong> 30 oder 90 Tage, und die <strong style="color:var(--text)">Region</strong> wahlweise bundesweit oder per PLZ eingegrenzt.<br><br>
+      Ausgeschlossen werden Küchenstudio-Werbung, Produktseiten, private Haushaltsküchen und Gastronomie-Großküchen.<br><br>
+      Du bekommst bis zu 9 Ausschreibungen mit Titel, Auftraggeber, Frist und Quelle.<br><br>
+      <span style="color:var(--black);font-size:16px;font-weight:700">Alle Ergebnisse sind KI-generiert. Quellen immer selbst prüfen.</span>
+    </div>
+  </div>
   <div id="startChoice" class="start-choice">
     <button class="sc-btn" id="btnSuchen" onclick="chooseSuchen()">Project Finder</button>
     <button class="sc-btn sc-btn-alt" id="btnGebiet" onclick="openGebiet()">Top 200 Firmen</button>
     <button class="sc-btn sc-btn-kueche" id="btnKueche" onclick="startKuecheSearch()" style="display:none">Küchen-Suche</button>
+  </div>
+  <div id="kuecheOptions" style="display:none;margin-top:8px">
+    <div style="font-family:'EB Garamond',serif;font-size:24px;margin-bottom:16px;color:#b8651a">Küchen-Suche einstellen</div>
+    <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px">Küchenarten</div>
+    <div id="kArtenBox" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px">
+      <label class="kchip"><input type="checkbox" value="teekueche" checked> Teeküche</label>
+      <label class="kchip"><input type="checkbox" value="buerokueche" checked> Büroküche</label>
+      <label class="kchip"><input type="checkbox" value="objektkueche" checked> Pausenraum-/Objektküche</label>
+      <label class="kchip"><input type="checkbox" value="einbaukueche" checked> Einbauküche</label>
+      <label class="kchip"><input type="checkbox" value="kuechenzeile" checked> Küchenzeile</label>
+    </div>
+    <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px">Zeitraum: <span id="kZeitLabel">30</span> Tage</div>
+    <input type="range" id="kZeit" min="30" max="90" step="30" value="30" oninput="document.getElementById('kZeitLabel').textContent=this.value" style="width:260px;max-width:100%;margin-bottom:24px;accent-color:#b8651a">
+    <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px">Region</div>
+    <input type="text" id="kPlz" inputmode="numeric" maxlength="5" placeholder="PLZ eingeben (leer = bundesweit)" style="width:260px;max-width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:15px;margin-bottom:24px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="sc-btn sc-btn-kueche" style="max-width:220px" onclick="runKuecheSearch()">Küchen suchen</button>
+      <button class="sc-btn sc-btn-alt" style="max-width:140px" onclick="kuecheBack()">Zurück</button>
+    </div>
   </div>
   <div id="searchFlow" style="display:none">
   <div class="step active" id="step1">
@@ -313,7 +344,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
 </div>
 
 <div id="versionFooter" style="text-align:center;padding:24px 16px 32px;font-size:11px;color:#b0aca4;font-family:'DM Sans',sans-serif">
-  Server <span id="vServer">…</span> · Index v45 · Dashboard v7
+  Server <span id="vServer">…</span> · Index v47 · Dashboard v7
 </div>
 
 <script>
@@ -336,25 +367,45 @@ function maybeShowKueche(){
   if(!pw) return;
   fetch('/api/kueche-allowed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})})
     .then(function(r){return r.json();})
-    .then(function(d){ if(d&&d.allowed){ var b=document.getElementById('btnKueche'); if(b) b.style.display=''; } })
+    .then(function(d){ if(d&&d.allowed){ var b=document.getElementById('btnKueche'); if(b) b.style.display=''; var i=document.getElementById('kuecheInfo'); if(i) i.style.display=''; } })
     .catch(function(){});
 }
+var _kuecheRegionLabel='bundesweit';
 async function startKuecheSearch(){
   if(!await checkAuth()) return;
-  currentGroesse='kueche';
   var sc=document.getElementById('startChoice'); if(sc) sc.style.display='none';
+  var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='none';
+  var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='block';
+}
+function kuecheBack(){
+  var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='none';
+  var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='';
+  var sc=document.getElementById('startChoice'); if(sc) sc.style.display='';
+}
+async function runKuecheSearch(){
+  if(!await checkAuth()) return;
+  currentGroesse='kueche';
+  var arten=[].slice.call(document.querySelectorAll('#kArtenBox input:checked')).map(function(x){return x.value;});
+  if(!arten.length){ alert('Bitte mindestens eine Küchenart wählen.'); return; }
+  var tage=parseInt(document.getElementById('kZeit').value,10)||30;
+  var plzRaw=(document.getElementById('kPlz').value||'').replace(/\D/g,'');
+  var plzPrefixes=[], regionLabel='bundesweit';
+  if(plzRaw.length>=2){ plzPrefixes=[plzRaw.substring(0,2)]; regionLabel='PLZ '+plzRaw.substring(0,2)+'xxx'; }
+  _kuecheRegionLabel=regionLabel;
+  var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='none';
   var sf=document.getElementById('searchFlow'); if(sf) sf.style.display='block';
   ['step1','step2','step3'].forEach(function(id){var e=document.getElementById(id); if(e) e.style.display='none';});
   document.getElementById('results-section').innerHTML='';
   startProg();
   try{
-    var resp=await fetch('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orte:['Deutschland'],plzPrefixes:[],strictness:'ausgewogen',groesse:'kueche',password:_pw})});
+    var resp=await fetch('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orte:['Deutschland'],plzPrefixes:plzPrefixes,strictness:'ausgewogen',groesse:'kueche',kuechenArten:arten,zeitraum:tage,password:_pw})});
     var projData=await resp.json();
     stopProg(true);
     var ausschreibungen=projData.ausschreibungen||[];
-    renderResults([],[],[],'','','',ausschreibungen);
-    if(!ausschreibungen.length){ document.getElementById('results-section').innerHTML='<div class="block-section"><div class="block-head"><div class="block-title">Küchen-Ausschreibungen (bundesweit)</div></div><p style="color:var(--text-mid);padding:8px 0">Aktuell keine passenden Küchen-Ausschreibungen gefunden.</p></div>'; }
-    try{ fetch('/api/log-detail',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({password:_pw,aktion:'Küchen-Suche',name:'–',plz:'bundesweit'})}); }catch(e){}
+    if(projData._region) _kuecheRegionLabel=projData._region;
+    renderResults([],[],[],'','',projData._range||'',ausschreibungen);
+    if(!ausschreibungen.length){ document.getElementById('results-section').innerHTML='<div class="block-section"><div class="block-head"><div class="block-title">Küchen-Ausschreibungen ('+_kuecheRegionLabel+')</div></div><p style="color:var(--text-mid);padding:8px 0">Aktuell keine passenden Küchen-Ausschreibungen gefunden.</p></div>'; }
+    try{ fetch('/api/log-detail',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({password:_pw,aktion:'Küchen-Suche',name:arten.join('/')+' · '+tage+'T',plz:(plzPrefixes[0]||'bundesweit')})}); }catch(e){}
   }catch(e){ stopProg(false); document.getElementById('results-section').innerHTML='<p style="color:var(--red);padding:12px">Fehler bei der Küchen-Suche. Bitte erneut versuchen.</p>'; }
 }
 function setGroesse(g){
@@ -600,7 +651,7 @@ function renderResults(branchen,projects,leads,dateRange,orteStr,projRange,aussc
 
   // Möbel-Ausschreibungen block (eigenes, schlankes Format)
   if(ausschreibungen&&ausschreibungen.length){
-    html+='<div class="block-section"><div class="block-head"><div class="block-title">'+(currentGroesse==='kueche'?'Küchen-Ausschreibungen (bundesweit)':'Möbel-Ausschreibungen in deiner Region')+'</div><div class="block-meta">'+ausschreibungen.length+' Ausschreibung'+(ausschreibungen.length===1?'':'en')+'</div></div>';
+    html+='<div class="block-section"><div class="block-head"><div class="block-title">'+(currentGroesse==='kueche'?'Küchen-Ausschreibungen ('+_kuecheRegionLabel+')':'Möbel-Ausschreibungen in deiner Region')+'</div><div class="block-meta">'+ausschreibungen.length+' Ausschreibung'+(ausschreibungen.length===1?'':'en')+'</div></div>';
     ausschreibungen.forEach(function(a){
       html+='<div class="ax-card">'
         +'<div class="ax-titel">'+esc(a.titel||'Ausschreibung')+'</div>'
