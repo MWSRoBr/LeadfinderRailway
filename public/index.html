@@ -313,7 +313,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
 </div>
 
 <div id="versionFooter" style="text-align:center;padding:24px 16px 32px;font-size:11px;color:#b0aca4;font-family:'DM Sans',sans-serif">
-  Server <span id="vServer">…</span> · Index v44 · Dashboard v7
+  Server <span id="vServer">…</span> · Index v45 · Dashboard v7
 </div>
 
 <script>
@@ -332,9 +332,12 @@ var groesseTexte={
   kueche:'<strong>Küchen-Suche:</strong> Bundesweite Ausschreibungen - öffentlich und privat - in denen explizit Küchen gefragt sind: Teeküchen, Büroküchen, Objektküchen.'
 };
 function maybeShowKueche(){
-  if(_nutzer==='Michael'||_nutzer==='Robin'){
-    var b=document.getElementById('btnKueche'); if(b) b.style.display='';
-  }
+  var pw=''; try{ pw=localStorage.getItem('mw_lf_pw')||''; }catch(e){}
+  if(!pw) return;
+  fetch('/api/kueche-allowed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})})
+    .then(function(r){return r.json();})
+    .then(function(d){ if(d&&d.allowed){ var b=document.getElementById('btnKueche'); if(b) b.style.display=''; } })
+    .catch(function(){});
 }
 async function startKuecheSearch(){
   if(!await checkAuth()) return;
