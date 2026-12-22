@@ -232,7 +232,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
 </div>
 
 <div class="main">
-  <div style="margin-bottom:40px">
+  <div id="pfInfo" style="margin-bottom:40px">
     <div style="font-family:'EB Garamond',serif;font-size:28px;font-weight:400;margin-bottom:10px">Wie funktioniert der Project Finder?</div>
     <div style="font-size:15px;color:var(--text-mid);line-height:1.8">
       Aus deinem PLZ-Bereich werden 7 Städte ausgewählt: die 2 größten, die 2 wirtschaftsstärksten und 3 zufällig gezogene — für breite regionale Abdeckung. Städte lassen sich vor der Suche entfernen oder ersetzen.<br><br>
@@ -344,7 +344,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
 </div>
 
 <div id="versionFooter" style="text-align:center;padding:24px 16px 32px;font-size:11px;color:#b0aca4;font-family:'DM Sans',sans-serif">
-  Server <span id="vServer">…</span> · Index v47 · Dashboard v7
+  Server <span id="vServer">…</span> · Index v48 · Dashboard v7
 </div>
 
 <script>
@@ -374,12 +374,14 @@ var _kuecheRegionLabel='bundesweit';
 async function startKuecheSearch(){
   if(!await checkAuth()) return;
   var sc=document.getElementById('startChoice'); if(sc) sc.style.display='none';
-  var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='none';
+  var pf=document.getElementById('pfInfo'); if(pf) pf.style.display='none';
+  var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='';
   var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='block';
 }
 function kuecheBack(){
   var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='none';
   var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='';
+  var pf=document.getElementById('pfInfo'); if(pf) pf.style.display='';
   var sc=document.getElementById('startChoice'); if(sc) sc.style.display='';
 }
 async function runKuecheSearch(){
