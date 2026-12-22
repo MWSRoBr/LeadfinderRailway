@@ -5,7 +5,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const FIRECRAWL_KEY = process.env.FIRECRAWL_KEY;
 const ANTHROPIC_KEY = process.env.API_Anthropic;
-const SERVER_VERSION = 'v39';
+const SERVER_VERSION = 'v40';
 
 
 // ── VERTRIEBS-DASHBOARD: Ranking-Daten (nur serverseitig, nie im Quelltext) ──
@@ -20,7 +20,7 @@ const USERS = {
   'MW-jb5817': 'Jonathan',
   'MW-tb3392': 'Thorben',
   'MW-hf7741': 'Holger',
-   'MW-ng8823': 'Nasir',
+  'MW-ng8823': 'Nasir',
   'MW-jh6634': 'Jörg',
   'MW-dm2291': 'Daniel',
   'MW-dv5478': 'Dusan',
@@ -1161,6 +1161,11 @@ app.post('/api/scan-firmen', async (req, res) => {
     console.log('Scan fehlgeschlagen:', e.message);
     res.json({ error: e.message, ergebnisse: [] });
   }
+});
+
+app.post('/api/kueche-allowed', (req, res) => {
+  const n = USERS[req.body && req.body.password];
+  res.json({ allowed: n === 'Michael' || n === 'Robin' });
 });
 
 app.get('/api/version', (req, res) => res.json({ server: SERVER_VERSION }));
