@@ -5,7 +5,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const FIRECRAWL_KEY = process.env.FIRECRAWL_KEY;
 const ANTHROPIC_KEY = process.env.API_Anthropic;
-const SERVER_VERSION = 'v40';
+const SERVER_VERSION = 'v41';
 
 
 // ── VERTRIEBS-DASHBOARD: Ranking-Daten (nur serverseitig, nie im Quelltext) ──
@@ -429,19 +429,34 @@ app.post('/api/projects', async (req, res) => {
         `${o(1)} Büroausstattung Beschaffung Vergabe deutsches-ausschreibungsblatt ${y2}`
       ];
     } else if (groesse === 'kueche') {
-      // Küchen-Ausschreibungen BUNDESWEIT (öffentlich + privat): Tee-/Büroküchen
+      // Küchen-Ausschreibungen (öffentlich + privat), nach gewählten Küchenarten; optional PLZ-Region
+      const artMap = {
+        teekueche:    ['Teeküche','Teeküchen'],
+        buerokueche:  ['Büroküche','Büroküchen'],
+        objektkueche: ['Objektküche','Pausenraumküche','Pausenraum Küche'],
+        einbaukueche: ['Einbauküche','Einbauküchen'],
+        kuechenzeile: ['Küchenzeile','Küchenzeilen']
+      };
+      let kArten = Array.isArray(req.body.kuechenArten) && req.body.kuechenArten.length
+        ? req.body.kuechenArten.filter(a => artMap[a]) : Object.keys(artMap);
+      if (!kArten.length) kArten = Object.keys(artMap);
+      const begriffe = kArten.flatMap(a => artMap[a]);
+      const bq = (i) => begriffe[i % begriffe.length];
+      const paar = (begriffe[0] + ' ' + (begriffe[1] || begriffe[0])).trim();
+      // Region: leer = bundesweit, sonst erste aufgelöste Stadt aus der PLZ
+      const kPlz = Array.isArray(plzPrefixes) && plzPrefixes.length;
+      const regOrt = kPlz ? (o(0) || '') : '';
+      const rT = regOrt ? (' ' + regOrt) : '';
       queries = [
-        `Teeküche Büroküche Ausschreibung Vergabe ${y1} ${y2}`,
-        `Büroküche Einbauküche Ausschreibung Rahmenvertrag ${y1} ${y2}`,
-        `Teeküchen Pausenraum Küche Beschaffung Vergabe evergabe ${y2}`,
-        `Objektküche Küchenzeile Ausschreibung Vergabe ${y1} ${y2}`,
-        `Büroküche Teeküche Angebotsanfrage Unternehmen ${y2}`,
-        `Küche Verwaltungsgebäude Büro Ausschreibung ${y1} ${y2}`,
-        `Teeküche Büroküche Ausschreibung deutsches-ausschreibungsblatt ${y2}`
+        `${bq(0)} ${bq(1)}${rT} Ausschreibung Vergabe ${y1} ${y2}`,
+        `${bq(2)}${rT} Ausschreibung Rahmenvertrag ${y1} ${y2}`,
+        `${paar}${rT} Beschaffung Vergabe evergabe ${y2}`,
+        `${bq(0)}${rT} Angebotsanfrage Unternehmen ${y2}`,
+        `${paar}${rT} Ausschreibung deutsches-ausschreibungsblatt ${y2}`
       ];
       ausschreibungsQueries = [
-        `Büroküche Teeküche öffentliche Ausschreibung Vergabe evergabe ${y1} ${y2}`,
-        `Objektküche Einbauküche Beschaffung Vergabe ${y2}`
+        `${paar}${rT} öffentliche Ausschreibung Vergabe evergabe ${y1} ${y2}`,
+        `${bq(1)}${rT} Beschaffung Vergabe ${y2}`
       ];
     } else {
       // Klein (Standard): Praxen, Kanzleien, Geschäftshäuser, Gewerbehöfe, MVZ
@@ -477,22 +492,37 @@ app.post('/api/projects', async (req, res) => {
     console.log('Raw project text preview:', rawText.substring(0,500));
     console.log('Calling Sonnet with apiKey:', apiKey ? 'set ('+apiKey.substring(0,8)+'...)' : 'MISSING');
 
-    // Küchen-Ausschreibungen (bundesweit, öffentlich + privat)
+    // Küchen-Ausschreibungen (öffentlich + privat); Arten/Zeitraum/Region aus Request
     if (groesse === 'kueche') {
+      const kLabelMap = {
+        teekueche:'Teeküchen', buerokueche:'Büroküchen', objektkueche:'Pausenraum-/Objektküchen',
+        einbaukueche:'Einbauküchen', kuechenzeile:'Küchenzeilen'
+      };
+      let kArtenR = Array.isArray(req.body.kuechenArten) && req.body.kuechenArten.length
+        ? req.body.kuechenArten.filter(a => kLabelMap[a]) : Object.keys(kLabelMap);
+      if (!kArtenR.length) kArtenR = Object.keys(kLabelMap);
+      const artenText = kArtenR.map(a => kLabelMap[a]).join(', ');
+      const tage = (Number(req.body.zeitraum) === 90) ? 90 : 30;
+      const kPlzR = Array.isArray(plzPrefixes) && plzPrefixes.length;
+      const regionLabel = kPlzR ? (region || 'gewählte Region') : 'bundesweit';
+      const regionSatz = kPlzR
+        ? `Beschränke dich auf Ausschreibungen in oder nahe: ${region}.`
+        : `Bundesweit.`;
       let axText = '';
       try {
         axText = await claudeSonnet(apiKey,
           `Gib NUR ein JSON-Array zurück, beginne mit [ und schließe mit ]. Kein Text davor/danach.
-NUR Ausschreibungen, Vergaben, Rahmenverträge oder Angebotsanfragen (öffentlich ODER privat), in denen EXPLIZIT Küchen gefragt sind: Teeküchen, Büroküchen, Pausenraum-/Objektküchen, Einbauküchen, Küchenzeilen. Bundesweit.
+NUR Ausschreibungen, Vergaben, Rahmenverträge oder Angebotsanfragen (öffentlich ODER privat), in denen EXPLIZIT diese Küchenarten gefragt sind: ${artenText}. ${regionSatz}
+Berücksichtige nur Vorgänge, die innerhalb der letzten ${tage} Tage veröffentlicht wurden ODER deren Angebotsfrist noch offen ist.
 Nur echte Ausschreibungen/Beschaffungen – KEINE Küchenstudio-Werbung, KEINE Produktseiten, KEINE privaten Haushaltsküchen, KEINE Gastronomie-Großküchen.
 Feld "frist": Angebots-/Abgabefrist wenn genannt, sonst leer. Feld "beschreibung": ein konkreter Fakt (Umfang, Küchenart, Ort), keine Wertung, sonst leer.
-Maximal 6 Einträge.`,
+Maximal 9 Einträge.`,
           `${rawText}\n\n[{"titel":"...","auftraggeber":"...","frist":"Datum oder leer","beschreibung":"...","quelleUrl":"https://..."}]`,
-          5000
+          5500
         );
       } catch(e) {
         console.log('Küchen-Sonnet failed:', e.message);
-        return res.json({ ausschreibungen: [], _typ: 'ausschreibung', _range: dates.range10 });
+        return res.json({ ausschreibungen: [], _typ: 'ausschreibung', _range: `letzte ${tage} Tage`, _region: regionLabel });
       }
       let ausschreibungen = [];
       const s = axText.indexOf('['), e2 = axText.lastIndexOf(']');
@@ -501,9 +531,9 @@ Maximal 6 Einträge.`,
       ausschreibungen = ausschreibungen.filter(a => {
         const k = (a.quelleUrl||'') + '|' + (a.titel||'').toLowerCase().substring(0,30);
         if (!k.trim() || seen.has(k)) return false; seen.add(k); return true;
-      }).slice(0, 6);
-      console.log('Küchen-Ausschreibungen gefunden:', ausschreibungen.length);
-      return res.json({ ausschreibungen, _typ: 'ausschreibung', _range: dates.range10 });
+      }).slice(0, 9);
+      console.log('Küchen-Ausschreibungen gefunden:', ausschreibungen.length, '| Arten:', kArtenR.join('/'), '| Tage:', tage, '| Region:', regionLabel);
+      return res.json({ ausschreibungen, _typ: 'ausschreibung', _range: `letzte ${tage} Tage`, _region: regionLabel });
     }
 
     // Möbel-Ausschreibungen: eigenes Schema + eigene Rückgabe
