@@ -5,7 +5,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const FIRECRAWL_KEY = process.env.FIRECRAWL_KEY;
 const ANTHROPIC_KEY = process.env.API_Anthropic;
-const SERVER_VERSION = 'v41';
+const SERVER_VERSION = 'v42';
 
 
 // ── VERTRIEBS-DASHBOARD: Ranking-Daten (nur serverseitig, nie im Quelltext) ──
@@ -516,8 +516,9 @@ NUR Ausschreibungen, Vergaben, Rahmenverträge oder Angebotsanfragen (öffentlic
 Berücksichtige nur Vorgänge, die innerhalb der letzten ${tage} Tage veröffentlicht wurden ODER deren Angebotsfrist noch offen ist.
 Nur echte Ausschreibungen/Beschaffungen – KEINE Küchenstudio-Werbung, KEINE Produktseiten, KEINE privaten Haushaltsküchen, KEINE Gastronomie-Großküchen.
 Feld "frist": Angebots-/Abgabefrist wenn genannt, sonst leer. Feld "beschreibung": ein konkreter Fakt (Umfang, Küchenart, Ort), keine Wertung, sonst leer.
+Feld "anzahl": Anzahl der ausgeschriebenen Küchen/Küchenzeilen als Zahl, NUR wenn explizit genannt, sonst leer. Feld "preis": Auftragswert/Ausschreibungssumme mit Währung (z.B. "ca. 120.000 EUR"), NUR wenn explizit genannt, sonst leer. Niemals schätzen.
 Maximal 9 Einträge.`,
-          `${rawText}\n\n[{"titel":"...","auftraggeber":"...","frist":"Datum oder leer","beschreibung":"...","quelleUrl":"https://..."}]`,
+          `${rawText}\n\n[{"titel":"...","auftraggeber":"...","frist":"Datum oder leer","anzahl":"Zahl oder leer","preis":"Betrag mit Währung oder leer","beschreibung":"...","quelleUrl":"https://..."}]`,
           5500
         );
       } catch(e) {
