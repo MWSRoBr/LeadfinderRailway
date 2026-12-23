@@ -344,7 +344,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--white);color:va
 </div>
 
 <div id="versionFooter" style="text-align:center;padding:24px 16px 32px;font-size:11px;color:#b0aca4;font-family:'DM Sans',sans-serif">
-  Server <span id="vServer">…</span> · Index v48 · Dashboard v7
+  Server <span id="vServer">…</span> · Index v49 · Dashboard v7
 </div>
 
 <script>
@@ -378,6 +378,13 @@ async function startKuecheSearch(){
   var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='';
   var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='block';
 }
+function kuecheResultsBack(){
+  var sf=document.getElementById('searchFlow'); if(sf) sf.style.display='none';
+  var rs=document.getElementById('results-section'); if(rs) rs.innerHTML='';
+  var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='block';
+  var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='';
+  window.scrollTo(0,0);
+}
 function kuecheBack(){
   var ko=document.getElementById('kuecheOptions'); if(ko) ko.style.display='none';
   var ki=document.getElementById('kuecheInfo'); if(ki) ki.style.display='';
@@ -406,7 +413,7 @@ async function runKuecheSearch(){
     var ausschreibungen=projData.ausschreibungen||[];
     if(projData._region) _kuecheRegionLabel=projData._region;
     renderResults([],[],[],'','',projData._range||'',ausschreibungen);
-    if(!ausschreibungen.length){ document.getElementById('results-section').innerHTML='<div class="block-section"><div class="block-head"><div class="block-title">Küchen-Ausschreibungen ('+_kuecheRegionLabel+')</div></div><p style="color:var(--text-mid);padding:8px 0">Aktuell keine passenden Küchen-Ausschreibungen gefunden.</p></div>'; }
+    if(!ausschreibungen.length){ document.getElementById('results-section').innerHTML='<button onclick="kuecheResultsBack()" style="display:inline-flex;align-items:center;gap:6px;margin-bottom:20px;padding:9px 16px;background:#fff;color:#b8651a;border:1px solid #b8651a;border-radius:8px;font-family:DM Sans,sans-serif;font-size:14px;font-weight:600;cursor:pointer">&#8592; Zurück zur Suche</button><div class="block-section"><div class="block-head"><div class="block-title">Küchen-Ausschreibungen ('+_kuecheRegionLabel+')</div></div><p style="color:var(--text-mid);padding:8px 0">Aktuell keine passenden Küchen-Ausschreibungen gefunden.</p></div>'; }
     try{ fetch('/api/log-detail',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({password:_pw,aktion:'Küchen-Suche',name:arten.join('/')+' · '+tage+'T',plz:(plzPrefixes[0]||'bundesweit')})}); }catch(e){}
   }catch(e){ stopProg(false); document.getElementById('results-section').innerHTML='<p style="color:var(--red);padding:12px">Fehler bei der Küchen-Suche. Bitte erneut versuchen.</p>'; }
 }
@@ -643,6 +650,7 @@ function updateSearchCities(region, topStaedte, hiddenChampion) {
 function renderResults(branchen,projects,leads,dateRange,orteStr,projRange,ausschreibungen){
   var el=document.getElementById('results-section'), html='';
   html+='<div class="disclaimer">&#9888;&nbsp;<strong>KI-generierte Ergebnisse – zur eigenen Einschätzung.</strong> Diese Liste kann Fehler oder veraltete Angaben enthalten. Bitte alle Quellen selbst prüfen und die Ergebnisse als Ideengrundlage verstehen – nicht als verifizierten Kundenauftrag.</div>';
+  if(currentGroesse==='kueche'){ html+='<button onclick="kuecheResultsBack()" style="display:inline-flex;align-items:center;gap:6px;margin-bottom:20px;padding:9px 16px;background:#fff;color:#b8651a;border:1px solid #b8651a;border-radius:8px;font-family:DM Sans,sans-serif;font-size:14px;font-weight:600;cursor:pointer">&#8592; Zurück zur Suche</button>'; }
 
   // Branchen
   if(branchen.length){
@@ -660,6 +668,8 @@ function renderResults(branchen,projects,leads,dateRange,orteStr,projRange,aussc
         +'<div class="ax-meta">'
         +(a.auftraggeber?'<div class="ax-row"><span class="ax-k">Auftraggeber</span><span class="ax-v">'+esc(a.auftraggeber)+'</span></div>':'')
         +(a.frist&&a.frist!=='unbekannt'?'<div class="ax-row"><span class="ax-k">Frist</span><span class="ax-v">'+esc(a.frist)+'</span></div>':'')
+        +(a.anzahl?'<div class="ax-row"><span class="ax-k">Küchen</span><span class="ax-v">'+esc(a.anzahl)+'</span></div>':'')
+        +(a.preis?'<div class="ax-row"><span class="ax-k">Auftragswert</span><span class="ax-v">'+esc(a.preis)+'</span></div>':'')
         +'</div>'
         +(a.beschreibung?'<p class="ax-desc">'+esc(a.beschreibung)+'</p>':'')
         +(a.quelleUrl&&a.quelleUrl.indexOf('http')===0?'<a class="ax-quelle" href="'+esc(a.quelleUrl)+'" target="_blank" rel="noopener">Ausschreibung öffnen &#8599;</a>':'')
